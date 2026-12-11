@@ -23,6 +23,16 @@ func RefreshToken(ctx context.Context, sessionService session.Session, refreshTo
 	if refreshToken == nil {
 		return nil, fmt.Errorf("refresh token not found")
 	}
+	// A token without an owner must never mint credentials: it would issue a
+	// JWT with an empty subject that every service reads as signed out, and a
+	// new ownerless refresh token, so the client stays stuck "signed in" as
+	// nobody. Treat it, and an expired one, exactly like an unknown token.
+	if refreshToken.UserID == "" {
+		return nil, fmt.Errorf("refresh token not found")
+	}
+	if refreshToken.Expiry < time.Now().Unix() {
+		return nil, fmt.Errorf("refresh token expired")
+	}
 
 	session, err := sessionService.CreateSession(ctx, refreshToken.UserID)
 	if err != nil {
