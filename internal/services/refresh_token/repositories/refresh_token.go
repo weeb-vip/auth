@@ -57,7 +57,12 @@ func (repository *refreshTokenRepository) GetRefreshToken(token string) (*models
 	var refreshToken models.RefreshToken
 
 	err := database.Where("token = ?", token).First(&refreshToken).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		// nil, not an empty record: callers check for nil, and an empty one
+		// carries UserID "" into a session and a token with no subject.
+		return nil, nil
+	}
+	if err != nil {
 		return nil, err
 	}
 

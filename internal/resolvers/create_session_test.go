@@ -80,6 +80,7 @@ func (m *MockRefreshTokenService) GetToken(token string) (*RefreshTokenModels.Re
 	return &RefreshTokenModels.RefreshToken{
 		Token:  token,
 		UserID: "user_123",
+		Expiry: time.Now().Add(time.Hour).Unix(),
 	}, nil
 }
 
