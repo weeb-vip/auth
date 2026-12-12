@@ -176,3 +176,33 @@ func (mr *MockAccountServiceImplMockRecorder) SetDisabled(ctx, actorID, userID, 
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDisabled", reflect.TypeOf((*MockAccountServiceImpl)(nil).SetDisabled), ctx, actorID, userID, disabled)
 }
+
+// Stats mocks base method.
+func (m *MockAccountServiceImpl) Stats(ctx context.Context, days int) (*account.AccountStats, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Stats", ctx, days)
+	ret0, _ := ret[0].(*account.AccountStats)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Stats indicates an expected call of Stats.
+func (mr *MockAccountServiceImplMockRecorder) Stats(ctx, days any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Stats", reflect.TypeOf((*MockAccountServiceImpl)(nil).Stats), ctx, days)
+}
+
+// UsernamesByIDs mocks base method.
+func (m *MockAccountServiceImpl) UsernamesByIDs(ctx context.Context, userIDs []string) (map[string]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UsernamesByIDs", ctx, userIDs)
+	ret0, _ := ret[0].(map[string]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UsernamesByIDs indicates an expected call of UsernamesByIDs.
+func (mr *MockAccountServiceImplMockRecorder) UsernamesByIDs(ctx, userIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UsernamesByIDs", reflect.TypeOf((*MockAccountServiceImpl)(nil).UsernamesByIDs), ctx, userIDs)
+}

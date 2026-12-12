@@ -13,6 +13,7 @@ import (
 	"github.com/weeb-vip/auth/internal/entities"
 	"github.com/weeb-vip/auth/internal/services/account"
 	"github.com/weeb-vip/auth/internal/services/account/models"
+	"github.com/weeb-vip/auth/internal/services/account/repositories"
 	credentialModels "github.com/weeb-vip/auth/internal/services/credential/models"
 	"github.com/weeb-vip/auth/mocks"
 )
@@ -440,4 +441,76 @@ func TestErrAccountDisabled(t *testing.T) {
 	err := account.ErrAccountDisabled()
 	assert.Equal(t, account.ErrCodeAccountDisabled, err.Code)
 	assert.Equal(t, "account is disabled", err.Error())
+}
+
+func TestStats(t *testing.T) {
+	ctx := context.Background()
+
+	t.Run("fills every day of the window, oldest first, ending today", func(t *testing.T) {
+		f := newFixture(t)
+		f.now = time.Date(2026, 12, 12, 23, 30, 0, 0, time.FixedZone("x", -3600)) // 13 Dec 00:30 UTC
+		f.accounts.EXPECT().Counts(gomock.Any()).Return(&repositories.AccountCounts{Total: 40, Unverified: 3, Disabled: 2}, nil)
+		f.roles.EXPECT().CountUsersWithRole(gomock.Any(), "admin").Return(int64(2), nil)
+		f.accounts.EXPECT().SignupsByDay(gomock.Any(), time.Date(2026, 12, 11, 0, 0, 0, 0, time.UTC)).
+			Return(map[string]int{"2026-12-11": 5, "2026-12-13": 1}, nil)
+
+		stats, err := f.svc.Stats(ctx, 3)
+		require.NoError(t, err)
+		assert.Equal(t, 40, stats.Total)
+		assert.Equal(t, 3, stats.Unverified)
+		assert.Equal(t, 2, stats.Disabled)
+		assert.Equal(t, 2, stats.Admins)
+		assert.Equal(t, []account.DailyCount{
+			{Date: "2026-12-11", Count: 5},
+			{Date: "2026-12-12", Count: 0},
+			{Date: "2026-12-13", Count: 1},
+		}, stats.SignupsPerDay)
+	})
+
+	t.Run("clamps days", func(t *testing.T) {
+		for _, tc := range []struct{ in, want int }{{0, 1}, {-5, 1}, {500, account.MaxStatsDays}} {
+			f := newFixture(t)
+			f.accounts.EXPECT().Counts(gomock.Any()).Return(&repositories.AccountCounts{}, nil)
+			f.roles.EXPECT().CountUsersWithRole(gomock.Any(), "admin").Return(int64(0), nil)
+			f.accounts.EXPECT().SignupsByDay(gomock.Any(), gomock.Any()).Return(map[string]int{}, nil)
+
+			stats, err := f.svc.Stats(ctx, tc.in)
+			require.NoError(t, err)
+			assert.Len(t, stats.SignupsPerDay, tc.want)
+		}
+	})
+
+	t.Run("errors are internal", func(t *testing.T) {
+		f := newFixture(t)
+		f.accounts.EXPECT().Counts(gomock.Any()).Return(nil, errDB)
+		_, err := f.svc.Stats(ctx, 7)
+		assert.Equal(t, account.ErrCodeInternal, code(t, err))
+
+		f = newFixture(t)
+		f.accounts.EXPECT().Counts(gomock.Any()).Return(&repositories.AccountCounts{}, nil)
+		f.roles.EXPECT().CountUsersWithRole(gomock.Any(), "admin").Return(int64(0), errDB)
+		_, err = f.svc.Stats(ctx, 7)
+		assert.Equal(t, account.ErrCodeInternal, code(t, err))
+
+		f = newFixture(t)
+		f.accounts.EXPECT().Counts(gomock.Any()).Return(&repositories.AccountCounts{}, nil)
+		f.roles.EXPECT().CountUsersWithRole(gomock.Any(), "admin").Return(int64(0), nil)
+		f.accounts.EXPECT().SignupsByDay(gomock.Any(), gomock.Any()).Return(nil, errDB)
+		_, err = f.svc.Stats(ctx, 7)
+		assert.Equal(t, account.ErrCodeInternal, code(t, err))
+	})
+}
+
+func TestUsernamesByIDs(t *testing.T) {
+	ctx := context.Background()
+
+	f := newFixture(t)
+	f.accounts.EXPECT().UsernamesByUserIDs(gomock.Any(), []string{"u1", "u2"}).Return(map[string]string{"u1": "james"}, nil)
+	names, err := f.svc.UsernamesByIDs(ctx, []string{"u1", "u2"})
+	require.NoError(t, err)
+	assert.Equal(t, map[string]string{"u1": "james"}, names)
+
+	f.accounts.EXPECT().UsernamesByUserIDs(gomock.Any(), []string{"u1"}).Return(nil, errDB)
+	_, err = f.svc.UsernamesByIDs(ctx, []string{"u1"})
+	assert.Equal(t, account.ErrCodeInternal, code(t, err))
 }

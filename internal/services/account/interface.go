@@ -26,6 +26,22 @@ type AccountPage struct {
 	Limit int
 }
 
+// DailyCount is the number of sign-ups on one UTC day.
+type DailyCount struct {
+	Date  string // YYYY-MM-DD
+	Count int
+}
+
+// AccountStats is the account summary of the admin overview.
+type AccountStats struct {
+	Total      int
+	Unverified int
+	Disabled   int
+	Admins     int
+	// SignupsPerDay has one entry per UTC day, oldest first, ending today.
+	SignupsPerDay []DailyCount
+}
+
 // SessionAccess is what a new session needs to know about its account.
 type SessionAccess struct {
 	Roles    []string
@@ -54,4 +70,9 @@ type AccountServiceImpl interface {
 	MarkEmailVerified(ctx context.Context, userID string) (*Account, error)
 	// ListRoleGrants lists every role grant.
 	ListRoleGrants(ctx context.Context) ([]models.AccountRole, error)
+	// Stats counts accounts and the sign-ups of the last days UTC days
+	// (including today); days is clamped to 1..MaxStatsDays.
+	Stats(ctx context.Context, days int) (*AccountStats, error)
+	// UsernamesByIDs maps each known user id to its username.
+	UsernamesByIDs(ctx context.Context, userIDs []string) (map[string]string, error)
 }

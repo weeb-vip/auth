@@ -14,4 +14,5 @@ mocks:
 	mockgen -destination=./mocks/mock_tokenizer.go -package=mocks github.com/weeb-vip/auth/internal/jwt Tokenizer
 	mockgen -destination=./mocks/mock_account_service.go -package=mocks github.com/weeb-vip/auth/internal/services/account AccountServiceImpl
 	mockgen -destination=./mocks/mock_account_repositories.go -package=mocks github.com/weeb-vip/auth/internal/services/account/repositories AccountRepositoryImpl,RoleRepositoryImpl
+	mockgen -destination=./mocks/mock_audit.go -package=mocks github.com/weeb-vip/auth/internal/services/audit/repositories AuditRepositoryImpl
 	mockgen -destination=./mocks/mock_user_client.go -package=mocks github.com/weeb-vip/auth/internal/services/user_client UserClientInterface

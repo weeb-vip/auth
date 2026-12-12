@@ -19,10 +19,49 @@ type AdminAccountPage {
     limit: Int!
 }
 
+type AdminDailyCount {
+    "UTC date, YYYY-MM-DD."
+    date: String!
+    count: Int!
+}
+
+type AdminAccountStats {
+    "Accounts (distinct user ids)."
+    total: Int!
+    "Accounts that have not verified their email."
+    unverified: Int!
+    disabled: Int!
+    "Accounts holding the admin role."
+    admins: Int!
+    "New accounts per UTC day, oldest first, ending today. Days without sign-ups are included with count 0."
+    signupsPerDay: [AdminDailyCount!]!
+}
+
+"One admin action from the audit trail."
+type AdminAuditEntry {
+    id: ID!
+    "RFC3339 timestamp."
+    at: String!
+    "grant_role, revoke_role, disable_account, enable_account, mark_email_verified or send_password_reset."
+    action: String!
+    actorID: ID!
+    "Null when the actor's account no longer exists."
+    actorUsername: String
+    "The account acted on, when there is one."
+    targetID: ID
+    targetUsername: String
+    "The action's extra facts as a JSON object, e.g. {\"role\":\"admin\"}."
+    detail: String!
+}
+
 extend type Query {
     "Search accounts by username or email (case-insensitive substring), newest first. page is 1-based; limit is capped at 100."
     adminAccounts(search: String, page: Int!, limit: Int!): AdminAccountPage! @hasRole(role: "admin")
     adminAccount(id: ID!): AdminAccount @hasRole(role: "admin")
+    "Account totals and sign-ups per UTC day for the last `days` days including today (clamped to 1..90)."
+    adminAccountStats(days: Int!): AdminAccountStats! @hasRole(role: "admin")
+    "The admin audit trail, newest first. before is the id of the last entry of the previous page; limit is capped at 100."
+    adminAuditLog(limit: Int!, before: String): [AdminAuditEntry!]! @hasRole(role: "admin")
 }
 
 extend type Mutation {

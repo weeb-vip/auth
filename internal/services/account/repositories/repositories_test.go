@@ -201,3 +201,68 @@ func TestRoleRepository(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, got)
 }
+
+func TestAccountRepositoryStats(t *testing.T) {
+	d := setup(t)
+	ctx := context.Background()
+	repo := repositories.NewAccountRepository(d)
+	seed(t, d, 25) // 2026-01-01 00:00 .. 2026-01-02 00:00 UTC, one an hour
+
+	require.NoError(t, repo.MarkEmailVerified(ctx, "user_00"))
+	require.NoError(t, repo.MarkEmailVerified(ctx, "user_01"))
+	require.NoError(t, repo.SetDisabled(ctx, "user_02", true, time.Now()))
+
+	// A second, later credential for user_03 is not a second account or sign-up.
+	extra := credentialModels.Credential{Username: "user03@Example.com", UserID: "user_03", Value: "t", Type: credentialModels.TokenCredential}
+	extra.ID = "credential_03b"
+	extra.CreatedAt = time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+	extra.UpdatedAt = extra.CreatedAt
+	require.NoError(t, d.db.Create(&extra).Error)
+
+	// Rows without a user id are not accounts.
+	orphan := credentialModels.Credential{Username: "orphan", Value: "x", Type: credentialModels.PasswordCredential}
+	orphan.ID = "credential_orphan"
+	orphan.CreatedAt = time.Date(2026, 1, 1, 5, 0, 0, 0, time.UTC)
+	orphan.UpdatedAt = orphan.CreatedAt
+	require.NoError(t, d.db.Create(&orphan).Error)
+
+	t.Run("counts", func(t *testing.T) {
+		got, err := repo.Counts(ctx)
+		require.NoError(t, err)
+		assert.Equal(t, repositories.AccountCounts{Total: 25, Unverified: 23, Disabled: 1}, *got)
+	})
+
+	t.Run("sign-ups by UTC day from the first credential", func(t *testing.T) {
+		got, err := repo.SignupsByDay(ctx, time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+		require.NoError(t, err)
+		assert.Equal(t, map[string]int{"2026-01-01": 24, "2026-01-02": 1}, got)
+
+		got, err = repo.SignupsByDay(ctx, time.Date(2026, 1, 1, 20, 0, 0, 0, time.UTC))
+		require.NoError(t, err)
+		assert.Equal(t, map[string]int{"2026-01-01": 4, "2026-01-02": 1}, got, "user_03's later credential is not a sign-up")
+	})
+
+	t.Run("usernames by user id", func(t *testing.T) {
+		got, err := repo.UsernamesByUserIDs(ctx, []string{"user_03", "user_04", "user_nope"})
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{"user_03": "user03@Example.com", "user_04": "user04@Example.com"}, got)
+
+		got, err = repo.UsernamesByUserIDs(ctx, nil)
+		require.NoError(t, err)
+		assert.Empty(t, got)
+	})
+
+	t.Run("count users with a role", func(t *testing.T) {
+		roles := repositories.NewRoleRepository(d)
+		n, err := roles.CountUsersWithRole(ctx, "admin")
+		require.NoError(t, err)
+		assert.EqualValues(t, 0, n)
+
+		at := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+		require.NoError(t, roles.Grant(ctx, "user_01", "admin", "cli", at))
+		require.NoError(t, roles.Grant(ctx, "user_02", "admin", "cli", at))
+		n, err = roles.CountUsersWithRole(ctx, "admin")
+		require.NoError(t, err)
+		assert.EqualValues(t, 2, n)
+	})
+}

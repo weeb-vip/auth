@@ -21,6 +21,8 @@ const (
 	MaxPageLimit = 100
 	// DefaultPageLimit is used when the caller asks for a page size below 1.
 	DefaultPageLimit = 20
+	// MaxStatsDays caps the sign-up window of Stats.
+	MaxStatsDays = 90
 )
 
 type AccountService struct {
@@ -255,6 +257,64 @@ func (s *AccountService) ListRoleGrants(ctx context.Context) ([]models.AccountRo
 	}
 
 	return rows, nil
+}
+
+func (s *AccountService) Stats(ctx context.Context, days int) (*AccountStats, error) {
+	ctx, span := s.start(ctx, "Stats", attribute.Int("days", days))
+	defer span.End()
+
+	if days < 1 {
+		days = 1
+	}
+
+	if days > MaxStatsDays {
+		days = MaxStatsDays
+	}
+
+	counts, err := s.Accounts.Counts(ctx)
+	if err != nil {
+		return nil, errInternal(err)
+	}
+
+	admins, err := s.Roles.CountUsersWithRole(ctx, roles.Admin)
+	if err != nil {
+		return nil, errInternal(err)
+	}
+
+	now := s.Now().UTC()
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	first := today.AddDate(0, 0, -(days - 1))
+
+	byDay, err := s.Accounts.SignupsByDay(ctx, first)
+	if err != nil {
+		return nil, errInternal(err)
+	}
+
+	perDay := make([]DailyCount, 0, days)
+	for day := first; !day.After(today); day = day.AddDate(0, 0, 1) {
+		date := day.Format(time.DateOnly)
+		perDay = append(perDay, DailyCount{Date: date, Count: byDay[date]})
+	}
+
+	return &AccountStats{
+		Total:         int(counts.Total),
+		Unverified:    int(counts.Unverified),
+		Disabled:      int(counts.Disabled),
+		Admins:        int(admins),
+		SignupsPerDay: perDay,
+	}, nil
+}
+
+func (s *AccountService) UsernamesByIDs(ctx context.Context, userIDs []string) (map[string]string, error) {
+	ctx, span := s.start(ctx, "UsernamesByIDs", attribute.Int("ids", len(userIDs)))
+	defer span.End()
+
+	names, err := s.Accounts.UsernamesByUserIDs(ctx, userIDs)
+	if err != nil {
+		return nil, errInternal(err)
+	}
+
+	return names, nil
 }
 
 func toAccount(cred *credentialModels.Credential, userRoles []string) *Account {
