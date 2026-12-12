@@ -2,10 +2,8 @@ package handlers
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 
-	"github.com/99designs/gqlgen/graphql"
 	"github.com/99designs/gqlgen/graphql/handler"
 	"github.com/99designs/gqlgen/graphql/handler/apollotracing"
 	"github.com/sirupsen/logrus"
@@ -17,10 +15,13 @@ import (
 	"github.com/weeb-vip/auth/http/handlers/metrics"
 	"github.com/weeb-vip/auth/http/handlers/requestinfo"
 	"github.com/weeb-vip/auth/http/handlers/responsecontext"
+	"github.com/weeb-vip/auth/internal/db"
 	"github.com/weeb-vip/auth/internal/jwt"
 	logger2 "github.com/weeb-vip/auth/internal/logger"
 	"github.com/weeb-vip/auth/internal/measurements"
 	observabilityMiddleware "github.com/weeb-vip/auth/internal/middleware"
+	"github.com/weeb-vip/auth/internal/services/account"
+	accountRepositories "github.com/weeb-vip/auth/internal/services/account/repositories"
 	"github.com/weeb-vip/auth/internal/services/credential"
 	"github.com/weeb-vip/auth/internal/services/mail"
 	"github.com/weeb-vip/auth/internal/services/mjml"
@@ -65,6 +66,11 @@ func BuildRootHandlerWithContext(ctx context.Context, tokenizer jwt.Tokenizer) h
 	validationTokenService := validation_token.NewValidationTokenService(tokenizer)
 	mjmlService := mjml.NewMJMLService()
 	mailService := mail.NewMailService(conf.EmailConfig, mjmlService)
+	database := db.GetDBService()
+	accountService := account.NewAccountService(
+		accountRepositories.NewAccountRepository(database),
+		accountRepositories.NewRoleRepository(database),
+	)
 	resolvers := &graph.Resolver{
 		CredentialService:    authenticationService,
 		PasswordResetService: passwordResetService,
@@ -75,18 +81,11 @@ func BuildRootHandlerWithContext(ctx context.Context, tokenizer jwt.Tokenizer) h
 		ValidationToken:      validationTokenService,
 		MailService:          mailService,
 		UserProducer:         publish,
+		AccountService:       accountService,
 	}
 	cfg := generated.Config{Resolvers: resolvers}
-	cfg.Directives.Authenticated = func(ctx context.Context, obj interface{}, next graphql.Resolver) (res interface{}, err error) {
-		req := requestinfo.FromContext(ctx)
-
-		if req.UserID == nil {
-			// unauthorized
-			return nil, fmt.Errorf("Access denied")
-		}
-
-		return next(ctx)
-	}
+	cfg.Directives.Authenticated = AuthenticatedDirective
+	cfg.Directives.HasRole = HasRoleDirective
 	srv := handler.NewDefaultServer(generated.NewExecutableSchema(cfg))
 	srv.Use(apollotracing.Tracer{})
 	srv.Use(observabilityMiddleware.GraphQLTracingExtension{})

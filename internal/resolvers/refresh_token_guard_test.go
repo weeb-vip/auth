@@ -46,7 +46,7 @@ func TestRefreshTokenRejectsUnusableTokens(t *testing.T) {
 			ctx := responsecontext.WithResponseWriter(context.Background(), recorder)
 			tokens := &stubRefreshTokens{found: found}
 
-			result, err := RefreshToken(ctx, NewMockSessionService(ctrl), tokens, NewMockJWTTokenizer(ctrl), cfg, "t")
+			result, err := RefreshToken(ctx, NewMockSessionService(ctrl), noRolesAccountService(), tokens, NewMockJWTTokenizer(ctrl), cfg, "t")
 
 			if err == nil || result != nil {
 				t.Fatalf("expected an error and no result, got result=%v err=%v", result, err)
@@ -59,4 +59,11 @@ func TestRefreshTokenRejectsUnusableTokens(t *testing.T) {
 			}
 		})
 	}
+}
+
+// RefreshTokenModelsFixture is a valid, unexpired refresh token for user_123.
+var RefreshTokenModelsFixture = RefreshTokenModels.RefreshToken{
+	Token:  "t",
+	UserID: "user_123",
+	Expiry: time.Now().Add(time.Hour).Unix(),
 }

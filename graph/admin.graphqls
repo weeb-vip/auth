@@ -1,0 +1,35 @@
+# Admin user management. Every field requires the "admin" role.
+
+type AdminAccount {
+    id: ID!
+    username: String!
+    "The account's email address. Accounts sign in with their email as username, so this is the username when it is an email address, otherwise null."
+    email: String
+    emailVerified: Boolean!
+    roles: [String!]!
+    disabled: Boolean!
+    "RFC3339 timestamp."
+    createdAt: String
+}
+
+type AdminAccountPage {
+    items: [AdminAccount!]!
+    total: Int!
+    page: Int!
+    limit: Int!
+}
+
+extend type Query {
+    "Search accounts by username or email (case-insensitive substring), newest first. page is 1-based; limit is capped at 100."
+    adminAccounts(search: String, page: Int!, limit: Int!): AdminAccountPage! @hasRole(role: "admin")
+    adminAccount(id: ID!): AdminAccount @hasRole(role: "admin")
+}
+
+extend type Mutation {
+    adminGrantRole(userID: ID!, role: String!): AdminAccount! @hasRole(role: "admin")
+    adminRevokeRole(userID: ID!, role: String!): AdminAccount! @hasRole(role: "admin")
+    adminSetDisabled(userID: ID!, disabled: Boolean!): AdminAccount! @hasRole(role: "admin")
+    adminMarkEmailVerified(userID: ID!): AdminAccount! @hasRole(role: "admin")
+    "Sends the account the normal password-reset email."
+    adminSendPasswordReset(userID: ID!): Boolean! @hasRole(role: "admin")
+}

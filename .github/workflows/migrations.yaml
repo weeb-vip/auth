@@ -71,14 +71,14 @@ jobs:
             SELECT count(*) INTO n FROM information_schema.tables
               WHERE table_schema='public' AND table_type='BASE TABLE'
                 AND table_name <> 'schema_migrations';
-            IF n <> 4 THEN
-              RAISE EXCEPTION 'expected 4 tables, found %', n;
+            IF n <> 5 THEN
+              RAISE EXCEPTION 'expected 5 tables, found %', n;
             END IF;
 
             SELECT count(*) INTO n FROM information_schema.columns
               WHERE table_schema='public' AND table_name <> 'schema_migrations';
-            IF n <> 26 THEN
-              RAISE EXCEPTION 'expected 26 columns, found %', n;
+            IF n <> 32 THEN
+              RAISE EXCEPTION 'expected 32 columns, found %', n;
             END IF;
           END $$;
           SQL

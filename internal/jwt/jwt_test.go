@@ -78,3 +78,85 @@ func TestNew(t *testing.T) {
 func getPointer[T any](val T) *T {
 	return &val
 }
+
+func decodePayload(t *testing.T, token string) map[string]interface{} {
+	t.Helper()
+	payload := strings.Split(token, ".")[1]
+	decoded, err := base64.StdEncoding.WithPadding(base64.NoPadding).DecodeString(payload)
+	assert.NoError(t, err)
+	claims := map[string]interface{}{}
+	assert.NoError(t, json.Unmarshal(decoded, &claims))
+
+	return claims
+}
+
+func TestRolesClaim(t *testing.T) {
+	keyPair, err := keypair.GenerateKeyPair()
+	assert.NoError(t, err)
+	tokenizer := jwt.New(mockSigningKeyStruct{key: keypair.SigningKey{Key: keyPair.PrivateKey, ID: "key_id"}})
+
+	t.Run("roles are a JSON array when present", func(t *testing.T) {
+		token, err := tokenizer.Tokenize(jwt.Claims{Subject: getPointer("user_1"), Roles: []string{"admin"}})
+		assert.NoError(t, err)
+		assert.Equal(t, []interface{}{"admin"}, decodePayload(t, token)["roles"])
+	})
+
+	t.Run("roles claim is omitted when there are none", func(t *testing.T) {
+		for _, roles := range [][]string{nil, {}} {
+			token, err := tokenizer.Tokenize(jwt.Claims{Subject: getPointer("user_1"), Roles: roles})
+			assert.NoError(t, err)
+			_, present := decodePayload(t, token)["roles"]
+			assert.False(t, present)
+		}
+	})
+}
+
+func TestGetClaims(t *testing.T) {
+	keyPair, err := keypair.GenerateKeyPair()
+	assert.NoError(t, err)
+	tokenizer := jwt.New(mockSigningKeyStruct{key: keypair.SigningKey{Key: keyPair.PrivateKey, ID: "key_id"}})
+	// GetClaims verifies with the latest key, which must be the public half.
+	verifier := jwt.New(mockSigningKeyStruct{key: keypair.SigningKey{Key: keyPair.PublicKey, ID: "key_id"}})
+
+	t.Run("round-trips subject, purpose, refresh token and roles", func(t *testing.T) {
+		token, err := tokenizer.Tokenize(jwt.Claims{
+			Subject:      getPointer("user_1"),
+			Purpose:      getPointer("EMAIL_VERIFICATION"),
+			RefreshToken: getPointer("rt"),
+			Roles:        []string{"admin"},
+		})
+		assert.NoError(t, err)
+
+		claims, err := verifier.GetClaims(token)
+		assert.NoError(t, err)
+		assert.Equal(t, "user_1", *claims.Subject)
+		assert.Equal(t, "EMAIL_VERIFICATION", *claims.Purpose)
+		assert.Equal(t, "rt", *claims.RefreshToken)
+		assert.Equal(t, []string{"admin"}, claims.Roles)
+	})
+
+	t.Run("missing optional claims parse as nil", func(t *testing.T) {
+		token, err := tokenizer.Tokenize(jwt.Claims{Subject: getPointer("user_1")})
+		assert.NoError(t, err)
+
+		claims, err := verifier.GetClaims(token)
+		assert.NoError(t, err)
+		assert.Equal(t, "user_1", *claims.Subject)
+		assert.Nil(t, claims.Purpose)
+		assert.Nil(t, claims.RefreshToken)
+		assert.Nil(t, claims.Roles)
+	})
+
+	t.Run("rejects an expired token", func(t *testing.T) {
+		token, err := tokenizer.Tokenize(jwt.Claims{Subject: getPointer("user_1"), TTL: getPointer(-time.Minute)})
+		assert.NoError(t, err)
+
+		_, err = verifier.GetClaims(token)
+		assert.Error(t, err)
+	})
+
+	t.Run("rejects garbage", func(t *testing.T) {
+		_, err := verifier.GetClaims("not-a-token")
+		assert.Error(t, err)
+	})
+}

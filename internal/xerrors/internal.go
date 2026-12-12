@@ -56,6 +56,18 @@ func InternalError(message string) *gqlerror.Error {
 	return gqlError(message, "internal-error")
 }
 
+// Error codes returned in the "code" extension.
+const (
+	CodeUnauthorized = "UNAUTHORIZED"
+	CodeForbidden    = "FORBIDDEN"
+)
+
+// Unauthorized is returned when a field needs a signed-in user and there is none.
+func Unauthorized(message string) *gqlerror.Error {
+	return ServiceError(message, CodeUnauthorized)
+}
+
+// Forbidden is returned when the caller is signed in but lacks a required role.
 func Forbidden(message string) *gqlerror.Error {
-	return gqlError(message, "forbidden")
+	return ServiceError(message, CodeForbidden)
 }

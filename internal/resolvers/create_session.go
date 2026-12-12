@@ -11,6 +11,7 @@ import (
 	"github.com/weeb-vip/auth/internal/jwt"
 	"github.com/weeb-vip/auth/internal/logger"
 	"github.com/weeb-vip/auth/internal/metrics"
+	"github.com/weeb-vip/auth/internal/services/account"
 	"github.com/weeb-vip/auth/internal/services/refresh_token"
 
 	"github.com/weeb-vip/auth/internal/services/credential"
@@ -22,6 +23,7 @@ import (
 func CreateSession( // nolint
 	ctx context.Context,
 	credentialService credential.Credential,
+	accountService account.AccountServiceImpl,
 	sessionService session.Session,
 	refreshTokenService refresh_token.RefreshToken,
 	jwtTokenizer jwt.Tokenizer,
@@ -40,7 +42,7 @@ func CreateSession( // nolint
 		Str("username", username).
 		Msg("CreateSession started")
 
-	createdSession, err := createSession(ctx, input, sessionService, credentialService)
+	createdSession, access, err := createSession(ctx, input, sessionService, credentialService, accountService)
 
 	if err != nil {
 		metrics.GetAppMetrics().AuthRequestMetric("create_session", metrics.Error)
@@ -68,6 +70,7 @@ func CreateSession( // nolint
 		TTL:          nil,
 		Purpose:      nil,
 		RefreshToken: &refreshToken.Token,
+		Roles:        access.Roles,
 	})
 
 	if err != nil {
@@ -119,25 +122,46 @@ func createSession(ctx context.Context,
 	input *model.LoginInput,
 	sessionService session.Session,
 	credentialService credential.Credential,
-) (*SessionModels.Session, error) {
+	accountService account.AccountServiceImpl,
+) (*SessionModels.Session, *account.SessionAccess, error) {
 	if input == nil {
-		return sessionService.CreateSession(ctx, ulid.New("guest"))
+		guest, err := sessionService.CreateSession(ctx, ulid.New("guest"))
+
+		return guest, &account.SessionAccess{}, err
 	}
 
-	return createUserSession(ctx, sessionService, credentialService, *input)
+	return createUserSession(ctx, sessionService, credentialService, accountService, *input)
 }
 
 func createUserSession(
 	ctx context.Context,
 	sessionService session.Session,
 	credentialService credential.Credential,
+	accountService account.AccountServiceImpl,
 	input model.LoginInput,
-) (*SessionModels.Session, error) {
+) (*SessionModels.Session, *account.SessionAccess, error) {
 	result, err := credentialService.SignIn(ctx, input.Username, input.Password)
 
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
-	return sessionService.CreateSession(ctx, result.UserID)
+	// Roles and the disabled flag are read fresh on every sign-in, after the
+	// password check so a wrong password never reveals that an account is
+	// disabled.
+	access, err := accountService.SessionAccess(ctx, result.UserID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if access.Disabled {
+		return nil, nil, account.ErrAccountDisabled()
+	}
+
+	created, err := sessionService.CreateSession(ctx, result.UserID)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	return created, access, nil
 }

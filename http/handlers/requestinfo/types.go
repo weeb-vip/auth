@@ -12,6 +12,9 @@ type RequestInfo struct {
 	UserType  *UserType
 	RemoteIP  *string
 	UserAgent *string
+	// Roles are the caller's role names from the x-user-roles header, which
+	// the gateway derives from a verified token. Lowercase, never empty strings.
+	Roles []string
 }
 
 type UserType string

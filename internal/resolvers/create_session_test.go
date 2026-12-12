@@ -148,6 +148,7 @@ func TestCreateSession(t *testing.T) {
 		result, err := CreateSession(
 			ctx,
 			mockCredentialService,
+			noRolesAccountService(),
 			mockSessionService,
 			mockRefreshTokenService,
 			mockJWTTokenizer,
@@ -271,6 +272,7 @@ func TestCreateSession(t *testing.T) {
 		_, err := CreateSession(
 			ctx,
 			mockCredentialService,
+			noRolesAccountService(),
 			mockSessionService,
 			mockRefreshTokenService,
 			mockJWTTokenizer,
@@ -308,6 +310,7 @@ func TestCreateSession(t *testing.T) {
 		_, err := CreateSession(
 			ctx,
 			mockCredentialService,
+			noRolesAccountService(),
 			mockSessionService,
 			mockRefreshTokenService,
 			mockJWTTokenizer,
@@ -339,6 +342,7 @@ func TestCreateSession(t *testing.T) {
 		result, err := CreateSession(
 			ctx,
 			mockCredentialService,
+			noRolesAccountService(),
 			guestSessionService,
 			mockRefreshTokenService,
 			mockJWTTokenizer,

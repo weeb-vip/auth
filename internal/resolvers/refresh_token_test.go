@@ -38,6 +38,7 @@ func TestRefreshToken(t *testing.T) {
 		result, err := RefreshToken(
 			ctx,
 			mockSessionService,
+			noRolesAccountService(),
 			mockRefreshTokenService,
 			mockJWTTokenizer,
 			testConfig,
@@ -116,8 +117,9 @@ func TestRefreshToken(t *testing.T) {
 			t.Errorf("Expected access token cookie SameSite to be None, got: %v", accessTokenCookie.SameSite)
 		}
 
-		if accessTokenCookie.Secure {
-			t.Error("Expected access token cookie Secure to be false for development")
+		// SameSite=None cookies must be Secure or browsers drop them.
+		if !accessTokenCookie.Secure {
+			t.Error("Expected access token cookie to be Secure")
 		}
 
 		if refreshTokenCookie == nil {
@@ -145,8 +147,8 @@ func TestRefreshToken(t *testing.T) {
 			t.Errorf("Expected refresh token cookie SameSite to be None, got: %v", refreshTokenCookie.SameSite)
 		}
 
-		if refreshTokenCookie.Secure {
-			t.Error("Expected refresh token cookie Secure to be false for development")
+		if !refreshTokenCookie.Secure {
+			t.Error("Expected refresh token cookie to be Secure")
 		}
 	})
 
@@ -165,6 +167,7 @@ func TestRefreshToken(t *testing.T) {
 		_, err := RefreshToken(
 			ctx,
 			mockSessionService,
+			noRolesAccountService(),
 			mockRefreshTokenService,
 			mockJWTTokenizer,
 			customConfig,
@@ -198,6 +201,7 @@ func TestRefreshToken(t *testing.T) {
 		_, err := RefreshToken(
 			ctx,
 			mockSessionService,
+			noRolesAccountService(),
 			mockRefreshServiceNoToken,
 			mockJWTTokenizer,
 			testConfig,
@@ -231,6 +235,7 @@ func TestRefreshToken(t *testing.T) {
 		result, err := RefreshToken(
 			ctx,
 			mockSessionService,
+			noRolesAccountService(),
 			mockRefreshTokenService,
 			mockErrorTokenizer,
 			testConfig,
@@ -262,6 +267,7 @@ func TestRefreshToken(t *testing.T) {
 		_, err := RefreshToken(
 			ctx,
 			mockSessionService,
+			noRolesAccountService(),
 			mockRefreshTokenService,
 			mockJWTTokenizer,
 			testConfig,
@@ -292,9 +298,9 @@ func TestRefreshToken(t *testing.T) {
 				t.Errorf("Cookie %s should have SameSite None, got: %v", cookie.Name, cookie.SameSite)
 			}
 
-			// For development, Secure should be false
-			if cookie.Secure {
-				t.Errorf("Cookie %s should not be Secure in development", cookie.Name)
+			// SameSite=None cookies must be Secure or browsers drop them.
+			if !cookie.Secure {
+				t.Errorf("Cookie %s should be Secure", cookie.Name)
 			}
 
 			// Verify MaxAge is set

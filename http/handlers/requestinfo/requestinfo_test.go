@@ -1,6 +1,7 @@
 package requestinfo_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -78,4 +79,33 @@ func TestHandler(t *testing.T) {
 		})
 		requestinfo.Handler()(f).ServeHTTP(httptest.NewRecorder(), req)
 	})
+	t.Run("parses x-user-roles", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/graphql", nil)
+		req.Header.Add("x-user-id", "user_1")
+		req.Header.Add("x-user-roles", " Admin, ,MOD ,admin")
+
+		f := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			info := requestinfo.FromContext(request.Context())
+			assert.Equal(t, []string{"admin", "mod"}, info.Roles)
+		})
+		requestinfo.Handler()(f).ServeHTTP(httptest.NewRecorder(), req)
+	})
+	t.Run("no x-user-roles header means no roles", func(t *testing.T) {
+		req, _ := http.NewRequest("GET", "/graphql", nil)
+		req.Header.Add("x-user-id", "user_1")
+
+		f := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+			info := requestinfo.FromContext(request.Context())
+			assert.Empty(t, info.Roles)
+		})
+		requestinfo.Handler()(f).ServeHTTP(httptest.NewRecorder(), req)
+	})
+}
+
+func TestWithRequestInfo(t *testing.T) {
+	uid := "user_1"
+	ctx := requestinfo.WithRequestInfo(context.Background(), requestinfo.RequestInfo{UserID: &uid, Roles: []string{"admin"}})
+	info := requestinfo.FromContext(ctx)
+	assert.Equal(t, "user_1", *info.UserID)
+	assert.Equal(t, []string{"admin"}, info.Roles)
 }

@@ -4,3 +4,9 @@ directive @goField(
 ) on INPUT_FIELD_DEFINITION | FIELD_DEFINITION
 
 directive @Authenticated on FIELD_DEFINITION
+"""
+Requires a signed-in caller holding the given role (from the verified token's
+roles claim, forwarded by the gateway as x-user-roles). Errors with code
+UNAUTHORIZED when signed out and FORBIDDEN when the role is missing.
+"""
+directive @hasRole(role: String!) on FIELD_DEFINITION

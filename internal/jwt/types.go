@@ -15,6 +15,9 @@ type Claims struct {
 	TTL          *time.Duration
 	Purpose      *string
 	RefreshToken *string
+	// Roles are lowercase role names, emitted as the "roles" claim (a JSON
+	// array). The claim is omitted when empty.
+	Roles []string
 }
 
 type Tokenizer interface {
