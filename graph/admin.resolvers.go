@@ -13,27 +13,27 @@ import (
 
 // AdminGrantRole is the resolver for the adminGrantRole field.
 func (r *mutationResolver) AdminGrantRole(ctx context.Context, userID string, role string) (*model.AdminAccount, error) {
-	return resolvers.AdminGrantRole(ctx, r.AccountService, userID, role)
+	return resolvers.AdminGrantRole(ctx, r.AccountService, r.AuditService, userID, role)
 }
 
 // AdminRevokeRole is the resolver for the adminRevokeRole field.
 func (r *mutationResolver) AdminRevokeRole(ctx context.Context, userID string, role string) (*model.AdminAccount, error) {
-	return resolvers.AdminRevokeRole(ctx, r.AccountService, userID, role)
+	return resolvers.AdminRevokeRole(ctx, r.AccountService, r.AuditService, userID, role)
 }
 
 // AdminSetDisabled is the resolver for the adminSetDisabled field.
 func (r *mutationResolver) AdminSetDisabled(ctx context.Context, userID string, disabled bool) (*model.AdminAccount, error) {
-	return resolvers.AdminSetDisabled(ctx, r.AccountService, userID, disabled)
+	return resolvers.AdminSetDisabled(ctx, r.AccountService, r.AuditService, userID, disabled)
 }
 
 // AdminMarkEmailVerified is the resolver for the adminMarkEmailVerified field.
 func (r *mutationResolver) AdminMarkEmailVerified(ctx context.Context, userID string) (*model.AdminAccount, error) {
-	return resolvers.AdminMarkEmailVerified(ctx, r.AccountService, userID)
+	return resolvers.AdminMarkEmailVerified(ctx, r.AccountService, r.AuditService, userID)
 }
 
 // AdminSendPasswordReset is the resolver for the adminSendPasswordReset field.
 func (r *mutationResolver) AdminSendPasswordReset(ctx context.Context, userID string) (bool, error) {
-	return resolvers.AdminSendPasswordReset(ctx, r.AccountService, r.CredentialService, r.PasswordResetService, r.MailService, &r.Config, userID)
+	return resolvers.AdminSendPasswordReset(ctx, r.AccountService, r.AuditService, r.CredentialService, r.PasswordResetService, r.MailService, &r.Config, userID)
 }
 
 // AdminAccounts is the resolver for the adminAccounts field.
@@ -44,4 +44,14 @@ func (r *queryResolver) AdminAccounts(ctx context.Context, search *string, page 
 // AdminAccount is the resolver for the adminAccount field.
 func (r *queryResolver) AdminAccount(ctx context.Context, id string) (*model.AdminAccount, error) {
 	return resolvers.AdminAccount(ctx, r.AccountService, id)
+}
+
+// AdminAccountStats is the resolver for the adminAccountStats field.
+func (r *queryResolver) AdminAccountStats(ctx context.Context, days int) (*model.AdminAccountStats, error) {
+	return resolvers.AdminAccountStats(ctx, r.AccountService, days)
+}
+
+// AdminAuditLog is the resolver for the adminAuditLog field.
+func (r *queryResolver) AdminAuditLog(ctx context.Context, limit int, before *string) ([]*model.AdminAuditEntry, error) {
+	return resolvers.AdminAuditLog(ctx, r.AuditService, r.AccountService, limit, before)
 }

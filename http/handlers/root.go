@@ -22,6 +22,8 @@ import (
 	observabilityMiddleware "github.com/weeb-vip/auth/internal/middleware"
 	"github.com/weeb-vip/auth/internal/services/account"
 	accountRepositories "github.com/weeb-vip/auth/internal/services/account/repositories"
+	"github.com/weeb-vip/auth/internal/services/audit"
+	auditRepositories "github.com/weeb-vip/auth/internal/services/audit/repositories"
 	"github.com/weeb-vip/auth/internal/services/credential"
 	"github.com/weeb-vip/auth/internal/services/mail"
 	"github.com/weeb-vip/auth/internal/services/mjml"
@@ -71,6 +73,7 @@ func BuildRootHandlerWithContext(ctx context.Context, tokenizer jwt.Tokenizer) h
 		accountRepositories.NewAccountRepository(database),
 		accountRepositories.NewRoleRepository(database),
 	)
+	auditService := audit.NewAuditService(auditRepositories.NewAuditRepository(database))
 	resolvers := &graph.Resolver{
 		CredentialService:    authenticationService,
 		PasswordResetService: passwordResetService,
@@ -82,6 +85,7 @@ func BuildRootHandlerWithContext(ctx context.Context, tokenizer jwt.Tokenizer) h
 		MailService:          mailService,
 		UserProducer:         publish,
 		AccountService:       accountService,
+		AuditService:         auditService,
 	}
 	cfg := generated.Config{Resolvers: resolvers}
 	cfg.Directives.Authenticated = AuthenticatedDirective

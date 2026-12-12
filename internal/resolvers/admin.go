@@ -2,6 +2,7 @@ package resolvers
 
 import (
 	"context"
+	"encoding/json"
 	"net/mail"
 	"time"
 
@@ -11,7 +12,9 @@ import (
 	"github.com/weeb-vip/auth/graph/model"
 	"github.com/weeb-vip/auth/http/handlers/requestinfo"
 	"github.com/weeb-vip/auth/internal/logger"
+	"github.com/weeb-vip/auth/internal/roles"
 	"github.com/weeb-vip/auth/internal/services/account"
+	"github.com/weeb-vip/auth/internal/services/audit"
 	"github.com/weeb-vip/auth/internal/services/credential"
 	mailService "github.com/weeb-vip/auth/internal/services/mail"
 	"github.com/weeb-vip/auth/internal/services/passwordreset"
@@ -47,9 +50,24 @@ func actorID(ctx context.Context) (string, *gqlerror.Error) {
 	return *req.UserID, nil
 }
 
-func auditLog(ctx context.Context, action, actor, target string) {
+// recordAudit writes a completed admin action to the log and the audit trail.
+// The action has already happened, so a failed write is logged rather than
+// turned into an error the admin would take to mean the action failed.
+func recordAudit(
+	ctx context.Context,
+	recorder audit.Recorder,
+	action, actor, target string,
+	detail map[string]string,
+) {
 	log := logger.FromCtx(ctx)
-	log.Info().Str("action", action).Str("actor_id", actor).Str("target_user_id", target).Msg("admin action")
+	log.Info().Str("action", action).Str("actor_id", actor).Str("target_user_id", target).
+		Interface("detail", detail).Msg("admin action")
+
+	err := recorder.Record(ctx, audit.Entry{ActorID: actor, Action: action, TargetID: target, Detail: detail})
+	if err != nil {
+		log.Error().Err(err).Str("action", action).Str("actor_id", actor).Str("target_user_id", target).
+			Msg("failed to write admin action to the audit trail")
+	}
 }
 
 // emailOf returns the account's email address. Accounts register with their
@@ -132,6 +150,7 @@ func AdminAccount(ctx context.Context, accountService account.AccountServiceImpl
 func AdminGrantRole(
 	ctx context.Context,
 	accountService account.AccountServiceImpl,
+	recorder audit.Recorder,
 	userID string,
 	role string,
 ) (*model.AdminAccount, error) {
@@ -145,7 +164,7 @@ func AdminGrantRole(
 		return nil, adminError(ctx, "grant_role", err)
 	}
 
-	auditLog(ctx, "grant_role:"+role, actor, userID)
+	recordAudit(ctx, recorder, audit.ActionGrantRole, actor, userID, map[string]string{"role": roles.Normalize(role)})
 
 	return toAdminAccount(acc), nil
 }
@@ -153,6 +172,7 @@ func AdminGrantRole(
 func AdminRevokeRole(
 	ctx context.Context,
 	accountService account.AccountServiceImpl,
+	recorder audit.Recorder,
 	userID string,
 	role string,
 ) (*model.AdminAccount, error) {
@@ -166,7 +186,7 @@ func AdminRevokeRole(
 		return nil, adminError(ctx, "revoke_role", err)
 	}
 
-	auditLog(ctx, "revoke_role:"+role, actor, userID)
+	recordAudit(ctx, recorder, audit.ActionRevokeRole, actor, userID, map[string]string{"role": roles.Normalize(role)})
 
 	return toAdminAccount(acc), nil
 }
@@ -174,6 +194,7 @@ func AdminRevokeRole(
 func AdminSetDisabled(
 	ctx context.Context,
 	accountService account.AccountServiceImpl,
+	recorder audit.Recorder,
 	userID string,
 	disabled bool,
 ) (*model.AdminAccount, error) {
@@ -187,12 +208,12 @@ func AdminSetDisabled(
 		return nil, adminError(ctx, "set_disabled", err)
 	}
 
-	action := "enable_account"
+	action := audit.ActionEnableAccount
 	if disabled {
-		action = "disable_account"
+		action = audit.ActionDisableAccount
 	}
 
-	auditLog(ctx, action, actor, userID)
+	recordAudit(ctx, recorder, action, actor, userID, nil)
 
 	return toAdminAccount(acc), nil
 }
@@ -200,6 +221,7 @@ func AdminSetDisabled(
 func AdminMarkEmailVerified(
 	ctx context.Context,
 	accountService account.AccountServiceImpl,
+	recorder audit.Recorder,
 	userID string,
 ) (*model.AdminAccount, error) {
 	actor, gqlErr := actorID(ctx)
@@ -212,7 +234,7 @@ func AdminMarkEmailVerified(
 		return nil, adminError(ctx, "mark_email_verified", err)
 	}
 
-	auditLog(ctx, "mark_email_verified", actor, userID)
+	recordAudit(ctx, recorder, audit.ActionMarkEmailVerified, actor, userID, nil)
 
 	return toAdminAccount(acc), nil
 }
@@ -223,6 +245,7 @@ func AdminMarkEmailVerified(
 func AdminSendPasswordReset( // nolint
 	ctx context.Context,
 	accountService account.AccountServiceImpl,
+	recorder audit.Recorder,
 	credentialService credential.Credential,
 	passwordResetService passwordreset.PasswordReset,
 	mailer mailService.MailService,
@@ -253,7 +276,105 @@ func AdminSendPasswordReset( // nolint
 		return false, adminError(ctx, "send_password_reset", err)
 	}
 
-	auditLog(ctx, "send_password_reset", actor, userID)
+	recordAudit(ctx, recorder, audit.ActionSendPasswordReset, actor, userID, nil)
 
 	return ok, nil
+}
+
+func AdminAccountStats(
+	ctx context.Context,
+	accountService account.AccountServiceImpl,
+	days int,
+) (*model.AdminAccountStats, error) {
+	stats, err := accountService.Stats(ctx, days)
+	if err != nil {
+		return nil, adminError(ctx, "account_stats", err)
+	}
+
+	perDay := make([]*model.AdminDailyCount, 0, len(stats.SignupsPerDay))
+	for _, d := range stats.SignupsPerDay {
+		perDay = append(perDay, &model.AdminDailyCount{Date: d.Date, Count: d.Count})
+	}
+
+	return &model.AdminAccountStats{
+		Total:         stats.Total,
+		Unverified:    stats.Unverified,
+		Disabled:      stats.Disabled,
+		Admins:        stats.Admins,
+		SignupsPerDay: perDay,
+	}, nil
+}
+
+// AdminAuditLog lists the audit trail with the actor and target usernames
+// resolved in one lookup.
+func AdminAuditLog(
+	ctx context.Context,
+	auditService audit.AuditServiceImpl,
+	accountService account.AccountServiceImpl,
+	limit int,
+	before *string,
+) ([]*model.AdminAuditEntry, error) {
+	cursor := ""
+	if before != nil {
+		cursor = *before
+	}
+
+	entries, err := auditService.List(ctx, limit, cursor)
+	if err != nil {
+		return nil, adminError(ctx, "audit_log", err)
+	}
+
+	ids := make([]string, 0, len(entries)*2) //nolint:mnd
+	seen := map[string]bool{}
+
+	for _, e := range entries {
+		for _, id := range []string{e.ActorID, e.TargetID} {
+			if id != "" && !seen[id] {
+				seen[id] = true
+				ids = append(ids, id)
+			}
+		}
+	}
+
+	names, err := accountService.UsernamesByIDs(ctx, ids)
+	if err != nil {
+		return nil, adminError(ctx, "audit_log", err)
+	}
+
+	out := make([]*model.AdminAuditEntry, 0, len(entries))
+	for _, e := range entries {
+		out = append(out, toAuditEntry(e, names))
+	}
+
+	return out, nil
+}
+
+func toAuditEntry(e *audit.Entry, names map[string]string) *model.AdminAuditEntry {
+	detail, err := json.Marshal(e.Detail)
+	if err != nil || e.Detail == nil {
+		detail = []byte("{}")
+	}
+
+	out := &model.AdminAuditEntry{
+		ID:      e.ID,
+		At:      e.At.UTC().Format(time.RFC3339),
+		Action:  e.Action,
+		ActorID: e.ActorID,
+		Detail:  string(detail),
+	}
+
+	if name, ok := names[e.ActorID]; ok {
+		out.ActorUsername = &name
+	}
+
+	if e.TargetID != "" {
+		target := e.TargetID
+		out.TargetID = &target
+
+		if name, ok := names[e.TargetID]; ok {
+			out.TargetUsername = &name
+		}
+	}
+
+	return out
 }

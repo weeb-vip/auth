@@ -22,6 +22,8 @@ type RoleRepositoryImpl interface {
 	// Revoke is idempotent: revoking a role the user does not hold is a no-op.
 	Revoke(ctx context.Context, userID, role string) error
 	ListAll(ctx context.Context) ([]models.AccountRole, error)
+	// CountUsersWithRole counts the accounts holding role.
+	CountUsersWithRole(ctx context.Context, role string) (int64, error)
 }
 
 type RoleRepository struct {
@@ -126,4 +128,20 @@ func (r *RoleRepository) ListAll(ctx context.Context) ([]models.AccountRole, err
 	}
 
 	return rows, nil
+}
+
+func (r *RoleRepository) CountUsersWithRole(ctx context.Context, role string) (int64, error) {
+	start := time.Now()
+
+	var count int64
+
+	err := r.db.GetDB().WithContext(ctx).
+		Model(&models.AccountRole{}).
+		Where("role = ?", role).
+		Distinct("user_id").
+		Count(&count).Error
+
+	recordMetric(start, rolesTable, "count", err)
+
+	return count, err
 }

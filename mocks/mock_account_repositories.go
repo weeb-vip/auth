@@ -15,6 +15,7 @@ import (
 	time "time"
 
 	models "github.com/weeb-vip/auth/internal/services/account/models"
+	repositories "github.com/weeb-vip/auth/internal/services/account/repositories"
 	models0 "github.com/weeb-vip/auth/internal/services/credential/models"
 	gomock "go.uber.org/mock/gomock"
 )
@@ -41,6 +42,21 @@ func NewMockAccountRepositoryImpl(ctrl *gomock.Controller) *MockAccountRepositor
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockAccountRepositoryImpl) EXPECT() *MockAccountRepositoryImplMockRecorder {
 	return m.recorder
+}
+
+// Counts mocks base method.
+func (m *MockAccountRepositoryImpl) Counts(ctx context.Context) (*repositories.AccountCounts, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Counts", ctx)
+	ret0, _ := ret[0].(*repositories.AccountCounts)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Counts indicates an expected call of Counts.
+func (mr *MockAccountRepositoryImplMockRecorder) Counts(ctx any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Counts", reflect.TypeOf((*MockAccountRepositoryImpl)(nil).Counts), ctx)
 }
 
 // FindByUserID mocks base method.
@@ -117,6 +133,36 @@ func (mr *MockAccountRepositoryImplMockRecorder) SetDisabled(ctx, userID, disabl
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SetDisabled", reflect.TypeOf((*MockAccountRepositoryImpl)(nil).SetDisabled), ctx, userID, disabled, at)
 }
 
+// SignupsByDay mocks base method.
+func (m *MockAccountRepositoryImpl) SignupsByDay(ctx context.Context, since time.Time) (map[string]int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "SignupsByDay", ctx, since)
+	ret0, _ := ret[0].(map[string]int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// SignupsByDay indicates an expected call of SignupsByDay.
+func (mr *MockAccountRepositoryImplMockRecorder) SignupsByDay(ctx, since any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "SignupsByDay", reflect.TypeOf((*MockAccountRepositoryImpl)(nil).SignupsByDay), ctx, since)
+}
+
+// UsernamesByUserIDs mocks base method.
+func (m *MockAccountRepositoryImpl) UsernamesByUserIDs(ctx context.Context, userIDs []string) (map[string]string, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "UsernamesByUserIDs", ctx, userIDs)
+	ret0, _ := ret[0].(map[string]string)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// UsernamesByUserIDs indicates an expected call of UsernamesByUserIDs.
+func (mr *MockAccountRepositoryImplMockRecorder) UsernamesByUserIDs(ctx, userIDs any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "UsernamesByUserIDs", reflect.TypeOf((*MockAccountRepositoryImpl)(nil).UsernamesByUserIDs), ctx, userIDs)
+}
+
 // MockRoleRepositoryImpl is a mock of RoleRepositoryImpl interface.
 type MockRoleRepositoryImpl struct {
 	ctrl     *gomock.Controller
@@ -139,6 +185,21 @@ func NewMockRoleRepositoryImpl(ctrl *gomock.Controller) *MockRoleRepositoryImpl 
 // EXPECT returns an object that allows the caller to indicate expected use.
 func (m *MockRoleRepositoryImpl) EXPECT() *MockRoleRepositoryImplMockRecorder {
 	return m.recorder
+}
+
+// CountUsersWithRole mocks base method.
+func (m *MockRoleRepositoryImpl) CountUsersWithRole(ctx context.Context, role string) (int64, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "CountUsersWithRole", ctx, role)
+	ret0, _ := ret[0].(int64)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// CountUsersWithRole indicates an expected call of CountUsersWithRole.
+func (mr *MockRoleRepositoryImplMockRecorder) CountUsersWithRole(ctx, role any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "CountUsersWithRole", reflect.TypeOf((*MockRoleRepositoryImpl)(nil).CountUsersWithRole), ctx, role)
 }
 
 // Grant mocks base method.
