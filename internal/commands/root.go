@@ -21,7 +21,7 @@ func Execute() {
 	configureRolesCommand(rootCmd)
 
 	if err := rootCmd.Execute(); err != nil {
-		rootCmd.PrintErrln(err)
+		// Cobra has already printed the error.
 		os.Exit(1)
 	}
 }
