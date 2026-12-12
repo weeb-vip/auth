@@ -12,4 +12,6 @@ mocks:
 	go install go.uber.org/mock/mockgen@latest
 	mockgen -destination=./mocks/mock_credentials.go -package=mocks github.com/weeb-vip/auth/internal/services/credential Credential
 	mockgen -destination=./mocks/mock_tokenizer.go -package=mocks github.com/weeb-vip/auth/internal/jwt Tokenizer
+	mockgen -destination=./mocks/mock_account_service.go -package=mocks github.com/weeb-vip/auth/internal/services/account AccountServiceImpl
+	mockgen -destination=./mocks/mock_account_repositories.go -package=mocks github.com/weeb-vip/auth/internal/services/account/repositories AccountRepositoryImpl,RoleRepositoryImpl
 	mockgen -destination=./mocks/mock_user_client.go -package=mocks github.com/weeb-vip/auth/internal/services/user_client UserClientInterface

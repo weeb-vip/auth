@@ -10,11 +10,13 @@ import (
 	"github.com/weeb-vip/auth/graph/model"
 	"github.com/weeb-vip/auth/http/handlers/responsecontext"
 	"github.com/weeb-vip/auth/internal/jwt"
+	"github.com/weeb-vip/auth/internal/services/account"
 	"github.com/weeb-vip/auth/internal/services/refresh_token"
 	"github.com/weeb-vip/auth/internal/services/session"
+	"github.com/weeb-vip/auth/internal/xerrors"
 )
 
-func RefreshToken(ctx context.Context, sessionService session.Session, refreshTokenService refresh_token.RefreshToken, jwtTokenizer jwt.Tokenizer, config *config.Config, token string) (*model.SigninResult, error) {
+func RefreshToken(ctx context.Context, sessionService session.Session, accountService account.AccountServiceImpl, refreshTokenService refresh_token.RefreshToken, jwtTokenizer jwt.Tokenizer, config *config.Config, token string) (*model.SigninResult, error) {
 
 	refreshToken, err := refreshTokenService.GetToken(token)
 	if err != nil {
@@ -34,6 +36,19 @@ func RefreshToken(ctx context.Context, sessionService session.Session, refreshTo
 		return nil, fmt.Errorf("refresh token expired")
 	}
 
+	// Read roles and the disabled flag fresh, so a grant, revoke or disable
+	// takes effect at the next refresh rather than when the refresh token
+	// expires.
+	access, err := accountService.SessionAccess(ctx, refreshToken.UserID)
+	if err != nil {
+		return nil, err
+	}
+	if access.Disabled {
+		disabled := account.ErrAccountDisabled()
+
+		return nil, xerrors.ServiceError(disabled.Message, disabled.Code)
+	}
+
 	session, err := sessionService.CreateSession(ctx, refreshToken.UserID)
 	if err != nil {
 		return nil, err
@@ -51,6 +66,7 @@ func RefreshToken(ctx context.Context, sessionService session.Session, refreshTo
 		TTL:          nil,
 		Purpose:      nil,
 		RefreshToken: &refreshToken.Token,
+		Roles:        access.Roles,
 	})
 
 	if err != nil {

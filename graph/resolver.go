@@ -4,6 +4,7 @@ import (
 	"context"
 	"github.com/weeb-vip/auth/config"
 	"github.com/weeb-vip/auth/internal/jwt"
+	"github.com/weeb-vip/auth/internal/services/account"
 	"github.com/weeb-vip/auth/internal/services/credential"
 	"github.com/weeb-vip/auth/internal/services/mail"
 	"github.com/weeb-vip/auth/internal/services/passwordreset"
@@ -26,4 +27,5 @@ type Resolver struct {
 	ValidationToken      validation_token.ValidationToken
 	MailService          mail.MailService
 	UserProducer         func(ctx context.Context, value []byte) error
+	AccountService       account.AccountServiceImpl
 }

@@ -26,6 +26,11 @@ This is a Go-based GraphQL authentication service using gqlgen for GraphQL code 
 - `go run cmd/cli/main.go db migrate` - Run database migrations
 - `make create-migration name=migration_name` - Create new migration file
 
+### Roles
+- `go run cmd/cli/main.go roles grant <username> admin` - Grant a role (allowlist in `internal/roles`)
+- `go run cmd/cli/main.go roles revoke <username> admin` / `roles list`
+- Roles go into the JWT `roles` claim at sign-in/refresh; `@hasRole(role:)` checks the gateway's `x-user-roles` header
+
 ## Architecture
 
 ### Core Structure

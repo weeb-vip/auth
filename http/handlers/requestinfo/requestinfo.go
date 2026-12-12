@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"strings"
+
+	"github.com/weeb-vip/auth/internal/roles"
 )
 
 type ctxKey struct{}
@@ -36,6 +38,7 @@ func getRequestInfoFromRequest(request *http.Request) RequestInfo {
 		UserType:  getUserType(getNillableHeaderValue(request, "x-user-id")),
 		RemoteIP:  getNillableHeaderValue(request, "x-remote-ip"),
 		UserAgent: getNillableHeaderValue(request, "x-user-agent"),
+		Roles:     roles.ParseList(request.Header.Get("x-user-roles")),
 	}
 }
 func getUserType(userID *string) *UserType {
@@ -64,6 +67,12 @@ func getNillableHeaderValue(request *http.Request, headerKey string) *string {
 	}
 
 	return &value
+}
+
+// WithRequestInfo returns a context carrying details, as the Handler would.
+// It exists for tests and for code that builds a context outside HTTP.
+func WithRequestInfo(ctx context.Context, details RequestInfo) context.Context {
+	return addRequestInfoToContext(ctx, details)
 }
 
 func addRequestInfoToContext(ctx context.Context, details RequestInfo) context.Context {

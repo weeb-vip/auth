@@ -1,6 +1,8 @@
 package commands
 
 import (
+	"os"
+
 	"github.com/spf13/cobra"
 )
 
@@ -16,8 +18,10 @@ func Execute() {
 
 	configureServerCommand(rootCmd)
 	configureMigrateCommand(rootCmd)
+	configureRolesCommand(rootCmd)
 
 	if err := rootCmd.Execute(); err != nil {
-		rootCmd.PrintErr(err)
+		// Cobra has already printed the error.
+		os.Exit(1)
 	}
 }

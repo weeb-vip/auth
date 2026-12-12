@@ -52,6 +52,11 @@ func buildClaims(srcClaims Claims) jwt.MapClaims {
 	mapClaims = addIfNotNil(mapClaims, srcClaims.Subject, "sub")
 	mapClaims = addIfNotNil(mapClaims, srcClaims.Purpose, "purpose")
 	mapClaims = addIfNotNil(mapClaims, srcClaims.RefreshToken, "refresh_token")
+
+	if len(srcClaims.Roles) > 0 {
+		mapClaims["roles"] = srcClaims.Roles
+	}
+
 	mapClaims["exp"] = time.
 		Now().
 		Add(getDefault(srcClaims.TTL, time.Minute*time.Duration(minJWTTokenValidityMinutes))).
@@ -93,7 +98,39 @@ func (t tokenizer) GetClaims(token string) (*Claims, error) {
 	}
 
 	return &Claims{
-		Subject: mapClaims["sub"].(*string),
-		Purpose: mapClaims["purpose"].(*string),
+		Subject:      stringClaim(mapClaims, "sub"),
+		Purpose:      stringClaim(mapClaims, "purpose"),
+		RefreshToken: stringClaim(mapClaims, "refresh_token"),
+		Roles:        rolesClaim(mapClaims),
 	}, nil
+}
+
+func stringClaim(claims jwt.MapClaims, key string) *string {
+	value, ok := claims[key].(string)
+	if !ok {
+		return nil
+	}
+
+	return &value
+}
+
+func rolesClaim(claims jwt.MapClaims) []string {
+	raw, ok := claims["roles"].([]interface{})
+	if !ok {
+		return nil
+	}
+
+	out := make([]string, 0, len(raw))
+
+	for _, item := range raw {
+		if role, isString := item.(string); isString && role != "" {
+			out = append(out, role)
+		}
+	}
+
+	if len(out) == 0 {
+		return nil
+	}
+
+	return out
 }
