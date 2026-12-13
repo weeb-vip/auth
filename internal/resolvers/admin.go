@@ -98,6 +98,9 @@ func toAdminAccount(acc *account.Account) *model.AdminAccount {
 		EmailVerified: acc.Active,
 		Roles:         roleList,
 		Disabled:      acc.Disabled,
+		// Only the key: the router fills in the rest from user-service,
+		// which owns the profile and the username the user picked.
+		Profile: &model.PublicUser{ID: acc.UserID},
 	}
 
 	if !acc.CreatedAt.IsZero() {
