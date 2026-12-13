@@ -59,6 +59,12 @@ func TestToAdminAccount(t *testing.T) {
 		assert.Equal(t, "2026-01-02T02:04:05Z", *got.CreatedAt)
 	})
 
+	t.Run("profile is a user-service reference keyed by the user id", func(t *testing.T) {
+		got := toAdminAccount(sampleAccount("user_1"))
+		require.NotNil(t, got.Profile)
+		assert.Equal(t, &model.PublicUser{ID: "user_1"}, got.Profile)
+	})
+
 	t.Run("non-email usernames have no email; zero createdAt is null; roles never null", func(t *testing.T) {
 		got := toAdminAccount(&account.Account{UserID: "user_2", Username: "plainname", Disabled: true})
 		assert.Nil(t, got.Email)

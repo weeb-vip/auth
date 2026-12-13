@@ -10,6 +10,13 @@ type AdminAccount {
     disabled: Boolean!
     "RFC3339 timestamp."
     createdAt: String
+    """
+    The user's profile, owned by user-service, which the router fetches from
+    there by id. Its username is the handle the user picked; the username
+    above is the login name, which is the email address. Null when the user
+    has no profile yet.
+    """
+    profile: PublicUser
 }
 
 type AdminAccountPage {
@@ -71,4 +78,10 @@ extend type Mutation {
     adminMarkEmailVerified(userID: ID!): AdminAccount! @hasRole(role: "admin")
     "Sends the account the normal password-reset email."
     adminSendPasswordReset(userID: ID!): Boolean! @hasRole(role: "admin")
+}
+
+# Owned by user-service. Only the key is declared here; the router fetches
+# everything else (username, names, avatar) from there.
+extend type PublicUser @key(fields: "id") {
+    id: ID! @external
 }
